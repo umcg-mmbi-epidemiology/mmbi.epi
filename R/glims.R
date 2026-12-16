@@ -18,18 +18,18 @@
 
 #' GLIMS Database Access
 #'
-#' Establishes a connection to the GLIMS Oracle database using environment variables for all configuration parameters. This function is designed for use in secure environments such as Posit Workbench, where credentials and driver paths are stored outside the source code.
+#' Establishes a connection to the GLIMS database using environment variables for all configuration parameters. This function is designed for use in secure environments such as Posit Workbench, where credentials and driver paths are stored outside the source code.
 #' @param db Database to connect to.
 #' @section Environment Variables:
 #'
-#' When `db` is set to `"Oracle"`, the following environment variables must be defined before using this function:
+#' When `db` is set to `"Progress"`, the following environment variables must be defined before using this function:
 #'
-#' - **`MMBI_EPIDS_DRIVER`** - Full path to, or name of, the Oracle ODBC driver shared library
-#' - **`MMBI_EPIDS_HOST`** - Hostname or IP address of the Oracle database server
-#' - **`MMBI_EPIDS_PORT`** - Port number for the Oracle service (typically `1521`)
-#' - **`MMBI_EPIDS_SVC`** - Oracle Service Name (SVC) or SID identifying the database instance
-#' - **`MMBI_EPIDS_USER`** - Oracle database username
-#' - **`MMBI_EPIDS_PASS`** - Oracle database password
+#' - **`MMBI_EPIDS_DRIVER`** - Full path to, or name of, the ODBC driver shared library
+#' - **`MMBI_EPIDS_HOST`** - Hostname or IP address of the database server
+#' - **`MMBI_EPIDS_PORT`** - Port number for the service (typically `1521` for Oracle, `15003` for Progress)
+#' - **`MMBI_EPIDS_DB`**   - Database name, in case of Oracle: the Oracle Service Name (SVC)
+#' - **`MMBI_EPIDS_USER`** - Database username
+#' - **`MMBI_EPIDS_PASS`** - Database password
 #'
 #' The environment variables are read at runtime using `Sys.getenv()` and passed to [DBI::dbConnect()]. This approach ensures credentials are never exposed in the source code or logs.
 #' @section Picking Columns with `db$`:
@@ -38,7 +38,7 @@
 #' ```r
 #' get_glims_data(db$specimen_name == "Sputum")   # writing `db$` will bring up all columns
 #'
-#' get_glims_data(db$ORDER_.ORD_ID == 461098)
+#' get_glims_data(db$ORDER.ORD_ID == 461098)
 #' get_glims_data(ORD_ID == 461098)               # Also works
 #' ```
 #'
@@ -64,7 +64,7 @@
 #'
 #' # connect to a table
 #' conn |>
-#'   glims_tbl("ANTIBIOTICRESULT")
+#'   tbl("ANTIBIOTICRESULT")
 #'
 #'
 #' # Running Queries ------------------------------------------------------
@@ -73,18 +73,18 @@
 #'
 #' # download first 500 rows
 #' first_500 <- conn |>
-#'   glims_tbl("ANTIBIOTICRESULT") |>
+#'   tbl("ANTIBIOTICRESULT") |>
 #'   retrieve(500)
 #'
 #' # dplyr functions are automatically translated into SQL
 #' conn |>
-#'   glims_tbl("ANTIBIOTICRESULT") |>
+#'   tbl("ANTIBIOTICRESULT") |>
 #'   filter(ABRS_RISRAWVALUE == 3) |>
 #'   show_query() # use collect() or retrieve() instead to download
 #'
 #' # more advanced queries can still run server-side
 #' my_count <- conn |>
-#'   glims_tbl("ANTIBIOTICRESULT") |>
+#'   tbl("ANTIBIOTICRESULT") |>
 #'   filter(ABRS_RISRAWVALUE == 3) |>
 #'   count(ABRS_RISREPORTVALUECHANGED) |>
 #'   show_query() |> # first show query
@@ -92,8 +92,8 @@
 #'
 #' # join to other columns server-side
 #' conn |>
-#'   glims_tbl("ANTIBIOTICRESULT") |>
-#'   glims_join_tbl("ANOTHER_TABLE", by = "SOME_COLUMN") |>
+#'   tbl("ANTIBIOTICRESULT") |>
+#'   dplyr::left_join("ANOTHER_TABLE", by = "SOME_COLUMN") |>
 #'   show_query()
 #'
 #'
@@ -145,17 +145,18 @@ connect_db <- function(db = "Progress", skip_connections_pane = FALSE, timeout =
       time = FALSE,
       msg = paste("Connecting to", db, "database"),
       expr = {
-        conn <- DBI::dbConnect( 
+        conn <- DBI::dbConnect(
           odbc::odbc(),
-          Driver                = Sys.getenv("MMBI_EPIDS_DRIVER"), # bv. "Progress OpenEdge 12.2 Driver"
+          Driver                = Sys.getenv("MMBI_EPIDS_DRIVER"),
           HostName              = Sys.getenv("MMBI_EPIDS_HOST"),
-          PortNumber            = Sys.getenv("MMBI_EPIDS_PORT"),   # poort van de SQL-broker
+          PortNumber            = Sys.getenv("MMBI_EPIDS_PORT"),
           DatabaseName          = Sys.getenv("MMBI_EPIDS_DB"),
           LogonID               = Sys.getenv("MMBI_EPIDS_USER"),
           Password              = Sys.getenv("MMBI_EPIDS_PASS"),
-          DefaultIsolationLevel = "READ UNCOMMITTED",              # leesacties blokkeren geen records
+          DefaultIsolationLevel = "READ UNCOMMITTED", # leesacties blokkeren geen records
           timeout               = timeout
         )
+        DBI::dbExecute(conn, "SET SCHEMA 'PUB'")
         conn <- dbplyr::with_dialect(conn, dialect_openedge())
       }
     )
@@ -209,13 +210,38 @@ disconnect_db <- function(con) {
 }
 
 #' @param con Connection object.
-#' @param table_name Name of the table to query.
-#' @param schema Database schema; the upper structure name of `table_name`.
+#' @rdname glims
+#' @export
+run_query <- function(sql, con) {
+  # this runs it more silenty
+  utils::capture.output(
+    x <- suppressMessages(DBI::dbGetQuery(con, sql))
+  )
+  dplyr::as_tibble(x)
+}
+
 #' @rdname glims
 #' @importFrom dplyr tbl
 #' @export
-glims_tbl <- function(con, table_name, schema = "PUB") {
-  con |> tbl(I(paste0(schema, ".", table_name)))
+glims_all_tbls <- function(con) {
+  structure_tbl <- run_query("
+  SELECT *
+  FROM SYSPROGRESS.SYSCOLUMNS
+  WHERE owner = 'PUB'
+  ORDER BY tbl, id", con)
+
+  colnames(structure_tbl) <- tolower(colnames(structure_tbl))
+
+  structure_tbl |>
+    dplyr::transmute(
+      table_name  = trimws(tbl),
+      column_id   = id,
+      column_name = trimws(col),
+      data_type   = trimws(coltype),
+      data_length = width,
+      default_value = dflt_value,
+      is_nullable = trimws(nullflag) == "Y"
+    )
 }
 
 #' @param date_range Date range, can be length 1 or 2 (or more to use the min/max) to filter the `ORD_RECEIPTTIME` column. Supports date/time, date, and years. Use `NULL` to set no date filter.
@@ -234,7 +260,7 @@ get_glims_data <- function(...,
                            convert_column_names = TRUE,
                            limit = Inf,
                            qry_type = c("results", "orders"),
-                           db = "Oracle",
+                           db = "Progress",
                            only_include_labs = "Medische Microbiologie",
                            ab_type = c("reported_sir", "raw_sir", "raw_mic", "raw_disk", "raw_etest"),
                            review_qry = interactive()) {
@@ -278,7 +304,7 @@ get_glims_data <- function(...,
     date_range <- datetime_to_oracle_julian(as.Date(date_range))
     date_range[2] <- date_range[2] + 1 - 1e-10 # include full end date
     qry <- qry |>
-      filter(ORD_RECEIPTTIME |>
+      filter((!!oe_column_name("ORD_RECEIPTTIME", con)) |>
                between(!!(date_range[1]),
                        !!(date_range[2])))
   }
@@ -313,48 +339,50 @@ get_glims_data <- function(...,
   }
 
   # get isolates/carriers if requested
-  if (any(c("isolates", "carriers") %in% qry_type.bak)) {
-    if (NROW(out) == 0) {
-      with_cli_status("Skipping isolates data, since row count = 0", "")
-    } else {
-      qry_ab <- con |>
-        build_query(
-          db$ISOLATION.ISOL_SPECIMEN %in% !!out$ISOL_SPECIMEN,
-          qry_type = intersect(qry_type.bak, c("isolates", "carriers")),
-          additional_columns = character(0))
-      out_ab <- qry_ab |>
-        retrieve(limit = Inf,
-                 convert_julian = FALSE,
-                 convert_logicals = FALSE,
-                 convert_column_names = convert_column_names,
-                 message_text = "Collecting isolates data")
+  # 2026-12-16 MB/ fix later
 
-      with_cli_status(msg = "Pivoting isolates data",
-                      expr = {
-                        if (ab_type == "reported_sir") {
-                          out_ab <- out_ab |> mutate(ab_col = AMR::as.sir(c("R", "I", "S")[ABRS_RISREPORTVALUE]))
-                        } else if (ab_type == "raw_sir") {
-                          out_ab <- out_ab |> mutate(ab_col = AMR::as.sir(c("R", "I", "S")[ABRS_RISRAWVALUE]))
-                        } else if (ab_type == "raw_mic") {
-                          out_ab <- out_ab |> mutate(ab_col = AMR::as.mic(ABRS_MICRAWVALUE))
-                        } else if (ab_type == "raw_etest") {
-                          out_ab <- out_ab |> mutate(ab_col = AMR::as.mic(ABRS_ETESTRAWVALUE))
-                        } else if (ab_type == "raw_disk") {
-                          out_ab <- out_ab |> mutate(ab_col = AMR::as.disk(ABRS_AGARDIFFUSIONRAWVALUE))
-                        } else {
-                          warning("invalid ab_type, ignoring")
-                        }
-
-                        out_ab <- out_ab |>
-                          pivot_wider(names_from = AB_NAME,
-                                      values_from = ab_col,
-                                      id_cols = -c(starts_with("ABRS_"), starts_with("AB_")))
-                        out <- out |>
-                          left_join(out_ab, by = "ISOL_SPECIMEN")
-                      }
-      )
-    }
-  }
+  # if (any(c("isolates", "carriers") %in% qry_type.bak)) {
+  #   if (NROW(out) == 0) {
+  #     with_cli_status("Skipping isolates data, since row count = 0", "")
+  #   } else {
+  #     qry_ab <- con |>
+  #       build_query(
+  #         db$ISOLATION.ISOL_SPECIMEN %in% !!out$ISOL_SPECIMEN,
+  #         qry_type = intersect(qry_type.bak, c("isolates", "carriers")),
+  #         additional_columns = character(0))
+  #     out_ab <- qry_ab |>
+  #       retrieve(limit = Inf,
+  #                convert_julian = FALSE,
+  #                convert_logicals = FALSE,
+  #                convert_column_names = convert_column_names,
+  #                message_text = "Collecting isolates data")
+  #
+  #     with_cli_status(msg = "Pivoting isolates data",
+  #                     expr = {
+  #                       if (ab_type == "reported_sir") {
+  #                         out_ab <- out_ab |> mutate(ab_col = AMR::as.sir(c("R", "I", "S")[ABRS_RISREPORTVALUE]))
+  #                       } else if (ab_type == "raw_sir") {
+  #                         out_ab <- out_ab |> mutate(ab_col = AMR::as.sir(c("R", "I", "S")[ABRS_RISRAWVALUE]))
+  #                       } else if (ab_type == "raw_mic") {
+  #                         out_ab <- out_ab |> mutate(ab_col = AMR::as.mic(ABRS_MICRAWVALUE))
+  #                       } else if (ab_type == "raw_etest") {
+  #                         out_ab <- out_ab |> mutate(ab_col = AMR::as.mic(ABRS_ETESTRAWVALUE))
+  #                       } else if (ab_type == "raw_disk") {
+  #                         out_ab <- out_ab |> mutate(ab_col = AMR::as.disk(ABRS_AGARDIFFUSIONRAWVALUE))
+  #                       } else {
+  #                         warning("invalid ab_type, ignoring")
+  #                       }
+  #
+  #                       out_ab <- out_ab |>
+  #                         pivot_wider(names_from = AB_NAME,
+  #                                     values_from = ab_col,
+  #                                     id_cols = -c(starts_with("ABRS_"), starts_with("AB_")))
+  #                       out <- out |>
+  #                         left_join(out_ab, by = "ISOL_SPECIMEN")
+  #                     }
+  #     )
+  #   }
+  # }
 
   cli::cli_alert_success(
     cli::style_bold(
@@ -367,52 +395,6 @@ get_glims_data <- function(...,
 #' @rdname glims
 #' @export
 db <- readRDS(system.file("db.rds", package = "mmbi.epi"))
-
-
-#' @param qry A `tbl_dbi` object representing the database query.
-#' @param by Column name(s) to join by. Can be a named vector to allow different names:\cr  `by = c("col_A" = "col_B")`.
-#' @param ...
-#' * `glims_join_tbl()`: Arguments passed on the join functions.
-#' * Otherwise: Arguments passed on the `WHERE` clause in the query. Supports `dplyr` language.
-#' @param type Direction of the join, defaults to `"left"`.
-#' * [`"inner"`][dplyr::inner_join()]: returns matched x rows.
-#' * [`"left"`][dplyr::left_join()]: returns all x rows.
-#' * [`"right"`][dplyr::right_join()]: returns matched of x rows, followed by unmatched y rows.
-#' * [`"full"`][dplyr::full_join()]: returns all x rows, followed by unmatched y rows.
-#' @rdname glims
-#' @importFrom dbplyr remote_con
-#' @importFrom dplyr left_join right_join full_join inner_join
-#' @export
-glims_join_tbl <- function(qry,
-                           table_name,
-                           by = NULL,
-                           ...,
-                           type = "left",
-                           schema = "PUB") {
-  con <- remote_con(qry)
-
-  table_y <- con |> glims_tbl(table_name, schema)
-
-  # On OpenEdge, use the column spellings as they exist in both tables, so
-  # `by` can be written in any case, e.g. c("RQST_ORDER" = "ORD_ID").
-  if (inherits(qry, "tbl_lazy") && is_openedge_con(con)) {
-    by <- oe_match_by(by, colnames(qry), colnames(table_y))
-  }
-
-  if (type == "left") {
-    out <- qry |> left_join(table_y, by = by, ...)
-  } else if (type == "right") {
-    out <- qry |> right_join(table_y, by = by, ...)
-  } else if (type == "full") {
-    out <- qry |> full_join(table_y, by = by, ...)
-  } else if (type == "inner") {
-    out <- qry |> inner_join(table_y, by = by, ...)
-  } else {
-    stop("Only supported joins: left, right, full, inner")
-  }
-
-  out
-}
 
 #' @rdname glims
 #' @param x Numeric vector or data.frame, to convert Oracle Julian days to common dates. In case of data frames, only columns with numeric values that have Julian days between 1900-01-01 and 2100-01-01 will be converted.
@@ -507,61 +489,61 @@ build_query <- function(con, ..., qry_type = "results", additional_columns = cha
       if ("results" %in% qry_type) {
         # Start from RESULT, and join REQUEST and ORDER_ from there
         full_qry <- con |>
-          glims_tbl("RESULT") |>
-          glims_join_tbl("REQUEST",   by = c("RSLT_ORDER"     = "RQST_ORDER"), keep = TRUE) |>
-          glims_join_tbl("ORDER_",    by = c("RSLT_ORDER"     = "ORD_ID"),     keep = TRUE)
+          tbl("RESULT") |>
+          left_join("REQUEST",   by = c("RSLT_ORDER"     = "RQST_ORDER"), keep = TRUE) |>
+          left_join("ORDER",    by = c("RSLT_ORDER"     = "ORD_ID"),     keep = TRUE)
       } else if ("isolates" %in% qry_type) {
         # Do not include REQUEST or RESULT data - the number of joined columns would be too large (>1000)
         # Isolates must be retrieved using a separate query
         full_qry <- con |>
-          glims_tbl("ISOLATION") |>
-          glims_join_tbl("MICROORGANISM",    by = c("ISOL_MICROORGANISM" = "MORG_ID"), keep = TRUE) |>
-          glims_join_tbl("ANTIBIOTICRESULT", by = c("ISOL_ID" = "ABRS_ISOLATION"),     keep = TRUE) |>
-          glims_join_tbl("ANTIBIOTIC",       by = c("ABRS_ANTIBIOTIC" = "AB_ID"),      keep = TRUE)
+          tbl("ISOLATION") |>
+          left_join("MICROORGANISM",    by = c("ISOL_MICROORGANISM" = "MORG_ID"), keep = TRUE) |>
+          left_join("ANTIBIOTICRESULT", by = c("ISOL_ID" = "ABRS_ISOLATION"),     keep = TRUE) |>
+          left_join("ANTIBIOTIC",       by = c("ABRS_ANTIBIOTIC" = "AB_ID"),      keep = TRUE)
       } else {
         full_qry <- con |>
           # Start from REQUEST, the ERD shows REQUEST is the hub that ties to SPECIMEN and ORDER_
           # NOTE! Starting from ORDER_ will also be very slow
-          glims_tbl("REQUEST") |>
-          glims_join_tbl("ORDER_",    by = c("RQST_ORDER"      = "ORD_ID"),    keep = TRUE)
+          tbl("REQUEST") |>
+          left_join("ORDER",    by = c("RQST_ORDER"      = "ORD_ID"),    keep = TRUE)
       }
 
       # always add these if not looking for isolates
       if (!"isolates" %in% qry_type) {
         full_qry <- full_qry |>
-          # glims_join_tbl("SPECIMEN", by = c("ORD_OBJECT" = "SPMN_OBJECT"), keep = TRUE) |>
-          glims_join_tbl("SPECIMEN",    by = c("RQST_SPECIMEN"   = "SPMN_ID"),        keep = TRUE) |>
-          glims_join_tbl("ENCOUNTER",   by = c("ORD_ENCOUNTER"   = "ENCT_ID"),        keep = TRUE) |>
-          glims_join_tbl("DEPARTMENT",  by = c("ORD_DEPARTMENT"  = "DEPT_ID"),        keep = TRUE) |>
-          glims_join_tbl("PERSON",      by = c("ENCT_PERSON"     = "PRSN_ID"),        keep = TRUE) |>
-          glims_join_tbl("MATERIAL",    by = c("SPMN_MATERIAL"   = "MAT_ID"),         keep = TRUE) |>
-          glims_join_tbl("STAY",        by = c("ORD_ENCOUNTER"   = "STAY_ENCOUNTER"), keep = TRUE) |>
-          glims_join_tbl("WARD",        by = c("STAY_WARD"       = "WARD_ID"),        keep = TRUE) |>
-          glims_join_tbl("SPECIALISM",  by = c("STAY_SPECIALISM" = "SPEC_ID"),        keep = TRUE) |>
-          glims_join_tbl("HCPROVIDER",  by = c("ENCT_PHYSICIAN"  = "HCPR_ID"),        keep = TRUE)
+          # left_join("SPECIMEN", by = c("ORD_OBJECT" = "SPMN_OBJECT"), keep = TRUE) |>
+          left_join("SPECIMEN",    by = c("RQST_SPECIMEN"   = "SPMN_ID"),        keep = TRUE) |>
+          left_join("ENCOUNTER",   by = c("ORD_ENCOUNTER"   = "ENCT_ID"),        keep = TRUE) |>
+          left_join("DEPARTMENT",  by = c("ORD_DEPARTMENT"  = "DEPT_ID"),        keep = TRUE) |>
+          left_join("PERSON",      by = c("ENCT_PERSON"     = "PRSN_ID"),        keep = TRUE) |>
+          left_join("MATERIAL",    by = c("SPMN_MATERIAL"   = "MAT_ID"),         keep = TRUE) |>
+          left_join("STAY",        by = c("ORD_ENCOUNTER"   = "STAY_ENCOUNTER"), keep = TRUE) |>
+          left_join("WARD",        by = c("STAY_WARD"       = "WARD_ID"),        keep = TRUE) |>
+          left_join("SPECIALISM",  by = c("STAY_SPECIALISM" = "SPEC_ID"),        keep = TRUE) |>
+          left_join("HCPROVIDER",  by = c("ENCT_PHYSICIAN"  = "HCPR_ID"),        keep = TRUE)
       }
 
       if ("results" %in% qry_type) {
         full_qry <- full_qry |>
-          glims_join_tbl("RESULTOUTPUT",    by = c("RSLT_ID"               = "RSTO_RESULT"),   keep = TRUE) |>
-          glims_join_tbl("SC_USER",         by = c("RSLT_CONFIRMATIONUSER" = "USR_ID"),        keep = TRUE) |>
-          glims_join_tbl("SC_USER",         by = c("RSLT_VALIDATIONUSER"   = "USR_ID"),        keep = TRUE, suffix = c("_CONFIRMATION", "_VALIDATION")) |>
-          glims_join_tbl("PROPERTYOUTPUT",  by = c("RSTO_PROPERTYOUTPUT"   = "PRPO_ID"),       keep = TRUE) |>
-          glims_join_tbl("PROCEDUREOUTPUT", by = c("PRPO_PROCEDUREOUTPUT"  = "PRCO_ID"),       keep = TRUE) |>
-          glims_join_tbl("PROPERTY",        by = c("RSLT_PROPERTY"         = "PROP_ID"),       keep = TRUE) |>
-          glims_join_tbl("PROCEDURE_",      by = c("PRCO_PROCEDURE"        = "PROC_ID"),       keep = TRUE) |>
-          glims_join_tbl("STATION",         by = c("PROC_STATION"          = "STN_ID"),        keep = TRUE) |>
-          glims_join_tbl("WORKPLACE",       by = c("STN_WORKPLACE"         = "WRKP_ID"),       keep = TRUE) |>
-          glims_join_tbl("CHOICE",          by = c("RSLT_CHOICE"           = "CHC_ID"),        keep = TRUE) |>
+          left_join("RESULTOUTPUT",    by = c("RSLT_ID"               = "RSTO_RESULT"),   keep = TRUE) |>
+          # left_join("SC_USER",         by = c("RSLT_CONFIRMATIONUSER" = "USR_ID"),        keep = TRUE) |>
+          # left_join("SC_USER",         by = c("RSLT_VALIDATIONUSER"   = "USR_ID"),        keep = TRUE, suffix = c("_CONFIRMATION", "_VALIDATION")) |>
+          left_join("PROPERTYOUTPUT",  by = c("RSTO_PROPERTYOUTPUT"   = "PRPO_ID"),       keep = TRUE) |>
+          left_join("PROCEDUREOUTPUT", by = c("PRPO_PROCEDUREOUTPUT"  = "PRCO_ID"),       keep = TRUE) |>
+          left_join("PROPERTY",        by = c("RSLT_PROPERTY"         = "PROP_ID"),       keep = TRUE) |>
+          left_join("PROCEDURE",      by = c("PRCO_PROCEDURE"        = "PROC_ID"),       keep = TRUE) |>
+          left_join("STATION",         by = c("PROC_STATION"          = "STN_ID"),        keep = TRUE) |>
+          left_join("WORKPLACE",       by = c("STN_WORKPLACE"         = "WRKP_ID"),       keep = TRUE) |>
+          left_join("CHOICE",          by = c("RSLT_CHOICE"           = "CHC_ID"),        keep = TRUE) |>
           # these two are only added to allow filtering on MOs - they are not returned in the select
-          glims_join_tbl("ISOLATION",       by = c("SPMN_ID"               = "ISOL_SPECIMEN"), keep = TRUE) |>
-          glims_join_tbl("MICROORGANISM",   by = c("ISOL_MICROORGANISM"    = "MORG_ID"),       keep = TRUE)
+          left_join("ISOLATION",       by = c("SPMN_ID"               = "ISOL_SPECIMEN"), keep = TRUE) |>
+          left_join("MICROORGANISM",   by = c("ISOL_MICROORGANISM"    = "MORG_ID"),       keep = TRUE)
       }
 
       if ("carriers" %in% qry_type) {
         full_qry <- full_qry |>
-          glims_join_tbl("CARRIER",          by = c("ISOL_CARRIER" = "CARR_ID"),       keep = TRUE) |>
-          glims_join_tbl("MEDIUM",           by = c("CARR_MEDIUM"  = "MDM_ID"),        keep = TRUE)
+          left_join("CARRIER",          by = c("ISOL_CARRIER" = "CARR_ID"),       keep = TRUE) |>
+          left_join("MEDIUM",           by = c("CARR_MEDIUM"  = "MDM_ID"),        keep = TRUE)
       }
 
       # FILTER ----
@@ -569,30 +551,29 @@ build_query <- function(con, ..., qry_type = "results", additional_columns = cha
         full_qry <- full_qry |>
           filter(
             # only real patients
-            !is.na(ENCT_PERSON),
+            !is.na(!!oe_column_name("ENCT_PERSON", con)),
             # only where specimen is associated
-            !is.na(SPMN_INTERNALID),
+            !is.na(!!oe_column_name("SPMN_INTERNALID", con)),
             # only from the lab(s) that we select
-            DEPT_NAME %in% !!only_include_labs)
+            !!oe_column_name("DEPT_NAME", con) %in% !!only_include_labs)
       }
-
 
       if (!"stays" %in% qry_type && !"isolates" %in% qry_type) {
         # only keep the STAY records of the moment of specimen sampling
         full_qry <- full_qry |>
           filter(
-            is.na(STAY_STARTTIME) | STAY_STARTTIME <= SPMN_SAMPLINGTIME,
-            is.na(STAY_ENDTIME) | STAY_ENDTIME >= SPMN_SAMPLINGTIME)
+            is.na(!!oe_column_name("STAY_STARTTIME", con)) | !!oe_column_name("STAY_STARTTIME", con) <= !!oe_column_name("SPMN_SAMPLINGTIME", con),
+                  is.na(!!oe_column_name("STAY_ENDTIME", con)) | !!oe_column_name("STAY_ENDTIME", con) >= !!oe_column_name("SPMN_SAMPLINGTIME", con))
       }
 
       if ("results" %in% qry_type) {
         full_qry <- full_qry |>
           filter(
             # only true results, no logbook items or microscopy
-            is.na(STN_MNEMONIC) | !STN_MNEMONIC %in% c("MB_Diversen", "MB_Microscopie"),
-            !PROP_MNEMONIC %in% c("MB_ANTIBIOGRAM"),
-            is.na(RSLT_RAWVALUE) | !RSLT_RAWVALUE %in% c("Klaar", ".")
-          )
+            is.na(!!oe_column_name("STN_MNEMONIC", con)) | !(!!oe_column_name("STN_MNEMONIC", con) %in% c("MB_Diversen", "MB_Microscopie")),
+                  !(!!oe_column_name("PROP_MNEMONIC", con) %in% c("MB_ANTIBIOGRAM")),
+                  is.na(!!oe_column_name("RSLT_RAWVALUE", con)) | !(!!oe_column_name("RSLT_RAWVALUE", con) %in% c("Klaar", "."))
+                  )
       }
 
       # user-defined
@@ -653,9 +634,9 @@ build_query <- function(con, ..., qry_type = "results", additional_columns = cha
                        "RSLT_FIRSTREPORTTIME",
                        "RSLT_LASTREPORTTIME",
                        "RSLT_CONFIRMATIONTIME",
-                       "USR_EMAIL_CONFIRMATION",
+                       # "USR_EMAIL_CONFIRMATION",
                        "RSLT_VALIDATIONTIME",
-                       "USR_EMAIL_VALIDATION",
+                       # "USR_EMAIL_VALIDATION",
                        "RSLT_LASTUPDATETIME",
                        "RSLT_LOG")
 
@@ -694,9 +675,13 @@ build_query <- function(con, ..., qry_type = "results", additional_columns = cha
         }
       }
 
+      select_cols <- oe_column_name(select_cols, con)
+      additional_columns <- as.character(additional_columns)
+      additional_columns <- oe_column_name(additional_columns, con)
+
       if (!identical(additional_columns, "all")) {
         full_qry <- full_qry |>
-          select(select_cols, as.character(additional_columns))
+          select(select_cols, additional_columns)
       }
 
     })
@@ -843,7 +828,7 @@ convert_glims_ordernumber <- function(glims_order_number) {
 #' @importFrom dplyr filter collect pull
 #' @rdname glims
 #' @export
-person_id_from_ordernumber <- function(glims_order_number, convert = TRUE, db = "Oracle") {
+person_id_from_ordernumber <- function(glims_order_number, convert = TRUE, db = "Progress") {
   if (convert == TRUE) {
     glims_order_number <- convert_glims_ordernumber(glims_order_number)
   }
@@ -851,8 +836,8 @@ person_id_from_ordernumber <- function(glims_order_number, convert = TRUE, db = 
   con <- connect_db(db = db)
   on.exit(disconnect_db(con))
   out <- con |>
-    glims_tbl("ORDER_") |>
-    glims_join_tbl("ENCOUNTER", by = c("ORD_ENCOUNTER" = "ENCT_ID")) |>
+    tbl("ORDER") |>
+    left_join("ENCOUNTER", by = c("ORD_ENCOUNTER" = "ENCT_ID")) |>
     filter(`U##ORD_INTERNALID` == glims_order_number) |>
     utils::head(1) |>
     collect() |>
@@ -1155,7 +1140,7 @@ glims_shiny_picker <- function() {
                        paste0("GLIMS-server: ",
                               Sys.getenv("MMBI_EPIDS_HOST"), ":",
                               Sys.getenv("MMBI_EPIDS_PORT"),
-                              " [SVC ", Sys.getenv("MMBI_EPIDS_SVC"), "]"))
+                              " [SVC ", Sys.getenv("MMBI_EPIDS_DB"), "]"))
             )
           ),
 
@@ -1170,13 +1155,13 @@ glims_shiny_picker <- function() {
 
         data_reactive <- shiny::reactive({
           shiny::req(input$type)
-          con <- connect_db(db = "Oracle")
+          con <- connect_db(db = "Progress")
           on.exit(disconnect_db(con))
           type <- input$type
           if (type == "PROPERTY") {
             con |>
-              glims_tbl("PROPERTY") |>
-              glims_join_tbl("CHOICELIST", by = c("PROP_CHOICELIST" = "CHCL_ID")) |>
+              dplyr::tbl("PROPERTY") |>
+              dplyr::left_join("CHOICELIST", by = c("PROP_CHOICELIST" = "CHCL_ID")) |>
               dplyr::select(
                 PROP_ID,
                 PROP_MNEMONIC,
@@ -1189,9 +1174,9 @@ glims_shiny_picker <- function() {
 
           } else if (type == "MATERIAL") {
             con |>
-              glims_tbl("MATERIAL") |>
-              glims_join_tbl("UNIT", by = c("MAT_SIZEUNIT" = "UNIT_ID")) |>
-              glims_join_tbl("DIMENSION", by = c("UNIT_DIMENSION" = "DIM_ID")) |>
+              dplyr::tbl("MATERIAL") |>
+              dplyr::left_join("UNIT", by = c("MAT_SIZEUNIT" = "UNIT_ID")) |>
+              dplyr::left_join("DIMENSION", by = c("UNIT_DIMENSION" = "DIM_ID")) |>
               dplyr::select(
                 MAT_MNEMONIC,
                 MAT_SHORTNAME,
@@ -1204,25 +1189,25 @@ glims_shiny_picker <- function() {
 
           } else if (type == "WARD") {
             con |>
-              glims_tbl("WARD") |>
+              dplyr::tbl("WARD") |>
               dplyr::select(WARD_MNEMONIC, WARD_NAME) |>
               dplyr::collect()
 
           } else if (type == "SPECIALISM") {
             con |>
-              glims_tbl("SPECIALISM") |>
+              dplyr::tbl("SPECIALISM") |>
               dplyr::select(SPEC_MNEMONIC, SPEC_NAME) |>
               dplyr::collect()
 
           } else if (type == "MICROORGANISM") {
             con |>
-              glims_tbl("MICROORGANISM") |>
+              dplyr::tbl("MICROORGANISM") |>
               dplyr::select(MORG_MNEMONIC, MORG_NAME, MORG_SHORTNAME) |>
               dplyr::collect()
 
           } else if (type == "HCPROVIDER") {
             con |>
-              glims_tbl("HCPROVIDER") |>
+              dplyr::tbl("HCPROVIDER") |>
               dplyr::select(
                 HCPR_MNEMONIC,
                 HCPR_FIRSTNAME,
