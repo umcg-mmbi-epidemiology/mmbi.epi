@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">mmbi.epi</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -170,15 +170,15 @@ PROGRESS_PASS=secret</code></pre>
 <span></span>
 <span><span class="co"># download first 500 rows</span></span>
 <span><span class="va">first_500</span> <span class="op">&lt;-</span> <span class="va">conn</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="reference/glims.html">glims_tbl</a></span><span class="op">(</span><span class="st">"ANTIBIOTICRESULT"</span>, schema <span class="op">=</span> <span class="st">"&lt;schema&gt;"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">glims_tbl</span><span class="op">(</span><span class="st">"ANTIBIOTICRESULT"</span>, schema <span class="op">=</span> <span class="st">"&lt;schema&gt;"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="reference/glims.html">retrieve</a></span><span class="op">(</span><span class="fl">500</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># joins</span></span>
 <span><span class="va">conn</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="reference/glims.html">glims_tbl</a></span><span class="op">(</span><span class="st">"REQUEST"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="reference/glims.html">glims_join_tbl</a></span><span class="op">(</span><span class="st">"ORDER_"</span>, by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"RQST_ORDER"</span> <span class="op">=</span> <span class="st">"ORD_ID"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="reference/glims.html">glims_join_tbl</a></span><span class="op">(</span><span class="st">"SPECIMEN"</span>, by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"RQST_SPECIMEN"</span> <span class="op">=</span> <span class="st">"SPMN_ID"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="reference/glims.html">glims_join_tbl</a></span><span class="op">(</span><span class="st">"MATERIAL"</span>, by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"SPMN_MATERIAL"</span> <span class="op">=</span> <span class="st">"MAT_ID"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">glims_tbl</span><span class="op">(</span><span class="st">"REQUEST"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">glims_join_tbl</span><span class="op">(</span><span class="st">"ORDER_"</span>, by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"RQST_ORDER"</span> <span class="op">=</span> <span class="st">"ORD_ID"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">glims_join_tbl</span><span class="op">(</span><span class="st">"SPECIMEN"</span>, by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"RQST_SPECIMEN"</span> <span class="op">=</span> <span class="st">"SPMN_ID"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">glims_join_tbl</span><span class="op">(</span><span class="st">"MATERIAL"</span>, by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"SPMN_MATERIAL"</span> <span class="op">=</span> <span class="st">"MAT_ID"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">show_query</span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
 

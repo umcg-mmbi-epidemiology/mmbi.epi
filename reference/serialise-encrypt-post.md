@@ -69,8 +69,8 @@ read_json_body(
 
   A character to be used as the encryption key. Internally, this is
   converted using
-  [`openssl::sha256()`](https://jeroen.r-universe.dev/openssl/reference/hash.html)
-  to ensure a raw high-entropy key of length `32`, suitable for AES-GCM
+  [`openssl::sha256()`](https://rdrr.io/pkg/openssl/man/hash.html) to
+  ensure a raw high-entropy key of length `32`, suitable for AES-GCM
   encryption. The default is the [system environment
   variable](https://rdrr.io/r/base/Sys.getenv.html):
   `mmbi_epi_encryption_key`.
@@ -91,7 +91,7 @@ read_json_body(
 
   Should the serialised object be encrypted/decrypted? This applies
   AES-GCM via
-  [`openssl::aes_gcm_encrypt()`](https://jeroen.r-universe.dev/openssl/reference/aes_cbc.html),
+  [`openssl::aes_gcm_encrypt()`](https://rdrr.io/pkg/openssl/man/aes_cbc.html),
   providing authenticated encryption. This guarantees both
   confidentiality and integrity: the file cannot be read without the
   correct `key`, and any tampering will be detected automatically during
@@ -112,7 +112,7 @@ by wrapping it with metadata, including:
   `factor`, `Date`, `POSIXct`), levels, and time zone information.
 
 The wrapped structure is then converted to JSON using
-[`jsonlite::toJSON()`](https://jeroen.r-universe.dev/jsonlite/reference/fromJSON.html),
+[`jsonlite::toJSON()`](https://rdrr.io/pkg/jsonlite/man/fromJSON.html),
 with consistent handling of `NULL`s, `NA`s, and timestamps. This
 structure allows accurate reconstruction of the original object,
 including attributes, when passed through `deserialise()`.
@@ -135,7 +135,7 @@ applied when `decompress = TRUE`.
 ### Encryption (AES-GCM)
 
 `encrypt()` applies AES in Galois/Counter Mode (GCM) via
-[`openssl::aes_gcm_encrypt()`](https://jeroen.r-universe.dev/openssl/reference/aes_cbc.html).
+[`openssl::aes_gcm_encrypt()`](https://rdrr.io/pkg/openssl/man/aes_cbc.html).
 AES-GCM provides authenticated encryption: it guarantees
 *confidentiality* (content is unreadable without the key) and
 *integrity* (any bit-level modification is detected during decryption).
@@ -201,6 +201,7 @@ identical(iris, iris2)
 #> [1] TRUE
 # and:
 iris3 <- iris |> serialise() |> encrypt() |> decrypt() |> deserialise()
+#> Warning: No authentication tag supplied: aes-gcm data is decrypted without verification
 identical(iris, iris3)
 #> [1] TRUE
 
@@ -238,6 +239,7 @@ iris_json <- iris |> create_json_body(compress = TRUE, encrypt = TRUE)
 # (can be sent securely to a server)
 # then:
 iris4 <- iris_json |> read_json_body(decompress = TRUE, decrypt = TRUE)
+#> Warning: No authentication tag supplied: aes-gcm data is decrypted without verification
 identical(iris, iris4)
 #> [1] TRUE
 
@@ -248,5 +250,5 @@ identical(iris, iris4)
 
 # replace the "..." with the outcome of create_json_body():
 iris_json
-#> {"data":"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","iv":"Du1uW7ViJNUC+GKD"} 
+#> {"data":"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","iv":"vcWvqxvCA7vSctfA"} 
 ```

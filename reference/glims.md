@@ -1,6 +1,6 @@
 # GLIMS Database Access
 
-Establishes a connection to the GLIMS Oracle database using environment
+Establishes a connection to the GLIMS database using environment
 variables for all configuration parameters. This function is designed
 for use in secure environments such as Posit Workbench, where
 credentials and driver paths are stored outside the source code.
@@ -12,7 +12,9 @@ connect_db(db = "Progress", skip_connections_pane = FALSE, timeout = 10)
 
 disconnect_db(con)
 
-glims_tbl(con, table_name, schema = "PUB")
+run_query(sql, con)
+
+glims_all_tbls(con)
 
 get_glims_data(
   ...,
@@ -23,15 +25,13 @@ get_glims_data(
   convert_column_names = TRUE,
   limit = Inf,
   qry_type = c("results", "orders"),
-  db = "Oracle",
+  db = "Progress",
   only_include_labs = "Medische Microbiologie",
   ab_type = c("reported_sir", "raw_sir", "raw_mic", "raw_disk", "raw_etest"),
   review_qry = interactive()
 )
 
 db
-
-glims_join_tbl(qry, table_name, by = NULL, ..., type = "left", schema = "PUB")
 
 oracle_julian_to_datetime(x, tz = "Europe/Amsterdam")
 
@@ -60,8 +60,12 @@ retrieve_query(x)
 
 convert_glims_ordernumber(glims_order_number)
 
-person_id_from_ordernumber(glims_order_number, convert = TRUE, db = "Oracle")
+person_id_from_ordernumber(glims_order_number, convert = TRUE, db = "Progress")
 ```
+
+## Format
+
+An object of class `list` of length 985.
 
 ## Arguments
 
@@ -78,21 +82,6 @@ person_id_from_ordernumber(glims_order_number, convert = TRUE, db = "Oracle")
 - con:
 
   Connection object.
-
-- table_name:
-
-  Name of the table to query.
-
-- schema:
-
-  Database schema; the upper structure name of `table_name`.
-
-- ...:
-
-  - `glims_join_tbl()`: Arguments passed on the join functions.
-
-  - Otherwise: Arguments passed on the `WHERE` clause in the query.
-    Supports `dplyr` language.
 
 - date_range:
 
@@ -143,32 +132,6 @@ person_id_from_ordernumber(glims_order_number, convert = TRUE, db = "Oracle")
 
   Logical to indicate whether the query must be reviewed before running.
 
-- qry:
-
-  A `tbl_dbi` object representing the database query.
-
-- by:
-
-  Column name(s) to join by. Can be a named vector to allow different
-  names:  
-  `by = c("col_A" = "col_B")`.
-
-- type:
-
-  Direction of the join, defaults to `"left"`.
-
-  - [`"inner"`](https://dplyr.tidyverse.org/reference/mutate-joins.html):
-    returns matched x rows.
-
-  - [`"left"`](https://dplyr.tidyverse.org/reference/mutate-joins.html):
-    returns all x rows.
-
-  - [`"right"`](https://dplyr.tidyverse.org/reference/mutate-joins.html):
-    returns matched of x rows, followed by unmatched y rows.
-
-  - [`"full"`](https://dplyr.tidyverse.org/reference/mutate-joins.html):
-    returns all x rows, followed by unmatched y rows.
-
 - x:
 
   Numeric vector or data.frame, to convert Oracle Julian days to common
@@ -204,24 +167,23 @@ Returns a live `DBIConnection` object that can be used with `DBI`,
 
 ## Environment Variables
 
-When `db` is set to `"Oracle"`, the following environment variables must
-be defined before using this function:
+When `db` is set to `"Progress"`, the following environment variables
+must be defined before using this function:
 
-- **`MMBI_EPIDS_DRIVER`** - Full path to, or name of, the Oracle ODBC
-  driver shared library
+- **`MMBI_EPIDS_DRIVER`** - Full path to, or name of, the ODBC driver
+  shared library
 
-- **`MMBI_EPIDS_HOST`** - Hostname or IP address of the Oracle database
-  server
+- **`MMBI_EPIDS_HOST`** - Hostname or IP address of the database server
 
-- **`MMBI_EPIDS_PORT`** - Port number for the Oracle service (typically
-  `1521`)
+- **`MMBI_EPIDS_PORT`** - Port number for the service (typically `1521`
+  for Oracle, `15003` for Progress)
 
-- **`MMBI_EPIDS_SVC`** - Oracle Service Name (SVC) or SID identifying
-  the database instance
+- **`MMBI_EPIDS_DB`** - Database name, in case of Oracle: the Oracle
+  Service Name (SVC)
 
-- **`MMBI_EPIDS_USER`** - Oracle database username
+- **`MMBI_EPIDS_USER`** - Database username
 
-- **`MMBI_EPIDS_PASS`** - Oracle database password
+- **`MMBI_EPIDS_PASS`** - Database password
 
 The environment variables are read at runtime using
 [`Sys.getenv()`](https://rdrr.io/r/base/Sys.getenv.html) and passed to
@@ -237,7 +199,7 @@ filtering. It contains all GLIMS column names. For example:
 
     get_glims_data(db$specimen_name == "Sputum")   # writing `db$` will bring up all columns
 
-    get_glims_data(db$ORDER_.ORD_ID == 461098)
+    get_glims_data(db$ORDER.ORD_ID == 461098)
     get_glims_data(ORD_ID == 461098)               # Also works
 
 To use precalculated values, such as using `convert_glims_ordernumber()`
@@ -285,7 +247,7 @@ conn <- connect_db()
 
 # connect to a table
 conn |>
-  glims_tbl("ANTIBIOTICRESULT")
+  tbl("ANTIBIOTICRESULT")
 
 
 # Running Queries ------------------------------------------------------
@@ -294,18 +256,18 @@ library(dplyr)
 
 # download first 500 rows
 first_500 <- conn |>
-  glims_tbl("ANTIBIOTICRESULT") |>
+  tbl("ANTIBIOTICRESULT") |>
   retrieve(500)
 
 # dplyr functions are automatically translated into SQL
 conn |>
-  glims_tbl("ANTIBIOTICRESULT") |>
+  tbl("ANTIBIOTICRESULT") |>
   filter(ABRS_RISRAWVALUE == 3) |>
   show_query() # use collect() or retrieve() instead to download
 
 # more advanced queries can still run server-side
 my_count <- conn |>
-  glims_tbl("ANTIBIOTICRESULT") |>
+  tbl("ANTIBIOTICRESULT") |>
   filter(ABRS_RISRAWVALUE == 3) |>
   count(ABRS_RISREPORTVALUECHANGED) |>
   show_query() |> # first show query
@@ -313,8 +275,8 @@ my_count <- conn |>
 
 # join to other columns server-side
 conn |>
-  glims_tbl("ANTIBIOTICRESULT") |>
-  glims_join_tbl("ANOTHER_TABLE", by = "SOME_COLUMN") |>
+  tbl("ANTIBIOTICRESULT") |>
+  dplyr::left_join("ANOTHER_TABLE", by = "SOME_COLUMN") |>
   show_query()
 
 
@@ -328,17 +290,17 @@ disconnect_db(conn)
 # Other ----------------------------------------------------------------
 
 datetime_to_oracle_julian(Sys.Date())
-#> [1] 2461348
+#> [1] 2461391
 
 Sys.Date()
-#> [1] "2026-11-03"
+#> [1] "2026-12-16"
 Sys.Date() |> datetime_to_oracle_julian() |> oracle_julian_to_datetime()
-#> [1] "2026-11-03"
+#> [1] "2026-12-16"
 
 Sys.time()
-#> [1] "2026-11-03 10:48:58 UTC"
+#> [1] "2026-12-16 15:06:19 UTC"
 Sys.time() |> datetime_to_oracle_julian() |> oracle_julian_to_datetime()
-#> [1] "2026-11-03 11:48:58 CET"
+#> [1] "2026-12-16 16:06:19 CET"
 Sys.time() |> datetime_to_oracle_julian() |> oracle_julian_to_datetime(tz = "UTC")
-#> [1] "2026-11-03 10:48:58 UTC"
+#> [1] "2026-12-16 15:06:19 UTC"
 ```

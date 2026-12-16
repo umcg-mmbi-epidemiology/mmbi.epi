@@ -72,32 +72,26 @@ geo_provincies
 
 geo_provincies |>
   plot2(title = "Inwoners in Nederlandse provincies")
-#> ℹ Assuming datalabels.centroid = TRUE. Set to FALSE for a point-on-surface
-#> placing of datalabels.
-#> ℹ Downloaded font https://fonts.google.com/specimen/Outfit from Google Fonts
-#> ℹ Using category = inwoners
-#> ℹ Using datalabels = provincie
-
+#> Error in validate_font(font): The packages "showtext", "showtextdb", and "sysfonts" are required to
+#> use custom fonts
+#> Using category = inwoners
+#> Using datalabels = provincie
 
 geo_provincies |>
   plot2(colour_fill = "umcgoranje")
-#> ℹ Adding white to the category scale - set two colours to colour_fill to
-#> prevent this.
-#> ℹ Assuming datalabels.centroid = TRUE. Set to FALSE for a point-on-surface
-#> placing of datalabels.
-#> ℹ Using category = inwoners
-#> ℹ Using datalabels = provincie
-
+#> Error in validate_font(font): The packages "showtext", "showtextdb", and "sysfonts" are required to
+#> use custom fonts
+#> Using category = inwoners
+#> Using datalabels = provincie
 
 geo_gemeenten |>
   filter_geolocation(provincie == "Groningen") |>
   plot2(category = inwoners / oppervlakte_km2,
         category.title = "Inwoners per km^2",
         title = "Populatiedichtheid in Groningse gemeenten")
-#> ℹ Assuming datalabels.centroid = TRUE. Set to FALSE for a point-on-surface
-#> placing of datalabels.
-#> ℹ Using datalabels = gemeente
-
+#> Error in validate_font(font): The packages "showtext", "showtextdb", and "sysfonts" are required to
+#> use custom fonts
+#> Using datalabels = gemeente
 
 geo_gemeenten |>
   filter_geolocation(provincie == "Groningen") |>
@@ -112,6 +106,7 @@ geo_gemeenten |>
          colour = "umcgoranje",
          colour_fill = NA,
          linewidth = 0.25)
-#> ! In 'sf' plots, colour will set the borders, not the areas - did you mean
-#> colour_fill = "umcgblauw"?
+#> Error in validate_font(font): The packages "showtext", "showtextdb", and "sysfonts" are required to
+#> use custom fonts
+#> In 'sf' plots, colour will set the borders, not the areas - did you mean colour_fill = "umcgblauw"?
 ```

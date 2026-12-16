@@ -63,6 +63,8 @@ mtcars |>
         smooth = TRUE,
         title = "Fully UMCG-styled plot",
         subtitle = "(with the right font too; 'Outfit' from Google Fonts)")
-#> ℹ Using type = "point" since both axes are numeric
-#> `geom_smooth()` using method = 'loess' and formula = 'y ~ x'
+#> Error in validate_font(font): The packages "showtext", "showtextdb", and "sysfonts" are required to
+#> use custom fonts
+#> Using type = "point" since both axes are numeric
+#> Using smooth.method = "loess" since the largest group has fewer than 1000 values
 ```

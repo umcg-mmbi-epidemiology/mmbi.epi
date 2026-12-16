@@ -155,10 +155,10 @@ conn |>
   : GIS Data Sets
 - [`connect_db()`](https://umcg-mmbi-epidemiology.github.io/mmbi.epi/reference/glims.md)
   [`disconnect_db()`](https://umcg-mmbi-epidemiology.github.io/mmbi.epi/reference/glims.md)
-  [`glims_tbl()`](https://umcg-mmbi-epidemiology.github.io/mmbi.epi/reference/glims.md)
+  [`run_query()`](https://umcg-mmbi-epidemiology.github.io/mmbi.epi/reference/glims.md)
+  [`glims_all_tbls()`](https://umcg-mmbi-epidemiology.github.io/mmbi.epi/reference/glims.md)
   [`get_glims_data()`](https://umcg-mmbi-epidemiology.github.io/mmbi.epi/reference/glims.md)
   [`db`](https://umcg-mmbi-epidemiology.github.io/mmbi.epi/reference/glims.md)
-  [`glims_join_tbl()`](https://umcg-mmbi-epidemiology.github.io/mmbi.epi/reference/glims.md)
   [`oracle_julian_to_datetime()`](https://umcg-mmbi-epidemiology.github.io/mmbi.epi/reference/glims.md)
   [`datetime_to_oracle_julian()`](https://umcg-mmbi-epidemiology.github.io/mmbi.epi/reference/glims.md)
   [`build_query()`](https://umcg-mmbi-epidemiology.github.io/mmbi.epi/reference/glims.md)

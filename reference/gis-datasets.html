@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">mmbi.epi</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -98,32 +98,26 @@
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">geo_provincies</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://msberends.github.io/plot2/reference/plot2.html" class="external-link">plot2</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Inwoners in Nederlandse provincies"</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Assuming <span style="color: #0000BB;">datalabels.centroid = TRUE</span>. Set to FALSE for a point-on-surface</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> placing of datalabels.</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Downloaded font <span style="color: #0000BB;">https://fonts.google.com/specimen/Outfit</span> from Google Fonts</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Using <span style="color: #0000BB;">category = inwoners</span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Using <span style="color: #0000BB;">datalabels = provincie</span></span>
-<span class="r-plt img"><img src="gis-datasets-1.png" alt="" width="700" height="433"></span>
+<span class="r-err co"><span class="r-pr">#&gt;</span> <span class="error">Error in validate_font(font):</span> The packages "showtext", "showtextdb", and "sysfonts" are required to</span>
+<span class="r-err co"><span class="r-pr">#&gt;</span> use custom fonts</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Using <span style="color: #00BB00;">category = inwoners</span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Using <span style="color: #00BB00;">datalabels = provincie</span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">geo_provincies</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://msberends.github.io/plot2/reference/plot2.html" class="external-link">plot2</a></span><span class="op">(</span>colour_fill <span class="op">=</span> <span class="st">"umcgoranje"</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Adding white to the <span style="color: #0000BB;">category</span> scale - set two colours to <span style="color: #0000BB;">colour_fill</span> to</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> prevent this.</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Assuming <span style="color: #0000BB;">datalabels.centroid = TRUE</span>. Set to FALSE for a point-on-surface</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> placing of datalabels.</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Using <span style="color: #0000BB;">category = inwoners</span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Using <span style="color: #0000BB;">datalabels = provincie</span></span>
-<span class="r-plt img"><img src="gis-datasets-2.png" alt="" width="700" height="433"></span>
+<span class="r-err co"><span class="r-pr">#&gt;</span> <span class="error">Error in validate_font(font):</span> The packages "showtext", "showtextdb", and "sysfonts" are required to</span>
+<span class="r-err co"><span class="r-pr">#&gt;</span> use custom fonts</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Using <span style="color: #00BB00;">category = inwoners</span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Using <span style="color: #00BB00;">datalabels = provincie</span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">geo_gemeenten</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://certe-medical-epidemiology.github.io/certegis/reference/GIS.html" class="external-link">filter_geolocation</a></span><span class="op">(</span><span class="va">provincie</span> <span class="op">==</span> <span class="st">"Groningen"</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://msberends.github.io/plot2/reference/plot2.html" class="external-link">plot2</a></span><span class="op">(</span>category <span class="op">=</span> <span class="va">inwoners</span> <span class="op">/</span> <span class="va">oppervlakte_km2</span>,</span></span>
 <span class="r-in"><span>        category.title <span class="op">=</span> <span class="st">"Inwoners per km^2"</span>,</span></span>
 <span class="r-in"><span>        title <span class="op">=</span> <span class="st">"Populatiedichtheid in Groningse gemeenten"</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Assuming <span style="color: #0000BB;">datalabels.centroid = TRUE</span>. Set to FALSE for a point-on-surface</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> placing of datalabels.</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Using <span style="color: #0000BB;">datalabels = gemeente</span></span>
-<span class="r-plt img"><img src="gis-datasets-3.png" alt="" width="700" height="433"></span>
+<span class="r-err co"><span class="r-pr">#&gt;</span> <span class="error">Error in validate_font(font):</span> The packages "showtext", "showtextdb", and "sysfonts" are required to</span>
+<span class="r-err co"><span class="r-pr">#&gt;</span> use custom fonts</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Using <span style="color: #00BB00;">datalabels = gemeente</span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">geo_gemeenten</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://certe-medical-epidemiology.github.io/certegis/reference/GIS.html" class="external-link">filter_geolocation</a></span><span class="op">(</span><span class="va">provincie</span> <span class="op">==</span> <span class="st">"Groningen"</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
@@ -134,13 +128,13 @@
 <span class="r-in"><span>        datalabels <span class="op">=</span> <span class="cn">FALSE</span>,</span></span>
 <span class="r-in"><span>        colour <span class="op">=</span> <span class="st">"umcgblauw"</span>,</span></span>
 <span class="r-in"><span>        linewidth <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
-<span class="r-in"><span>  <span class="fu"><a href="https://msberends.github.io/plot2/reference/add_type.html" class="external-link">add_sf</a></span><span class="op">(</span><span class="va">geo_postcodes4</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://certe-medical-epidemiology.github.io/certegis/reference/GIS.html" class="external-link">filter_geolocation</a></span><span class="op">(</span><span class="va">provincie</span> <span class="op">==</span> <span class="st">"Groningen"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://msberends.github.io/plot2/reference/add_sf.html" class="external-link">add_sf</a></span><span class="op">(</span><span class="va">geo_postcodes4</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://certe-medical-epidemiology.github.io/certegis/reference/GIS.html" class="external-link">filter_geolocation</a></span><span class="op">(</span><span class="va">provincie</span> <span class="op">==</span> <span class="st">"Groningen"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>         colour <span class="op">=</span> <span class="st">"umcgoranje"</span>,</span></span>
 <span class="r-in"><span>         colour_fill <span class="op">=</span> <span class="cn">NA</span>,</span></span>
 <span class="r-in"><span>         linewidth <span class="op">=</span> <span class="fl">0.25</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #BBBB00;">!</span> In 'sf' plots, <span style="color: #0000BB;">colour</span> will set the borders, not the areas - did you mean</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #0000BB;">colour_fill = "umcgblauw"</span>?</span>
-<span class="r-plt img"><img src="gis-datasets-4.png" alt="" width="700" height="433"></span>
+<span class="r-err co"><span class="r-pr">#&gt;</span> <span class="error">Error in validate_font(font):</span> The packages "showtext", "showtextdb", and "sysfonts" are required to</span>
+<span class="r-err co"><span class="r-pr">#&gt;</span> use custom fonts</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> In 'sf' plots, <span style="color: #00BB00;">colour</span> will set the borders, not the areas - did you mean <span style="color: #00BB00;">colour_fill = "umcgblauw"</span>?</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
