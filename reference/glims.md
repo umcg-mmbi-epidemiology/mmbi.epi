@@ -290,17 +290,17 @@ disconnect_db(conn)
 # Other ----------------------------------------------------------------
 
 datetime_to_oracle_julian(Sys.Date())
-#> [1] 2461391
+#> [1] 2461392
 
 Sys.Date()
-#> [1] "2026-12-16"
+#> [1] "2026-12-17"
 Sys.Date() |> datetime_to_oracle_julian() |> oracle_julian_to_datetime()
-#> [1] "2026-12-16"
+#> [1] "2026-12-17"
 
 Sys.time()
-#> [1] "2026-12-16 15:06:19 UTC"
+#> [1] "2026-12-17 15:05:13 UTC"
 Sys.time() |> datetime_to_oracle_julian() |> oracle_julian_to_datetime()
-#> [1] "2026-12-16 16:06:19 CET"
+#> [1] "2026-12-17 16:05:13 CET"
 Sys.time() |> datetime_to_oracle_julian() |> oracle_julian_to_datetime(tz = "UTC")
-#> [1] "2026-12-16 15:06:19 UTC"
+#> [1] "2026-12-17 15:05:13 UTC"
 ```
