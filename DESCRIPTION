@@ -1,6 +1,6 @@
 Package: mmbi.epi
 Title: Helper Functions for Unit Epidemiology & Data Science of UMCG MMBI Department
-Version: 0.1.0
+Version: 0.1.1
 Authors@R: c(
   person(given = c("Matthijs", "S."), 
          family = "Berends",
@@ -21,7 +21,7 @@ Depends:
 Imports:
   AzureGraph,
   certegis,
-  dbplyr,
+  dbplyr (>= 2.6.0),
   dplyr,
   httr,
   jsonlite,
@@ -30,7 +30,9 @@ Imports:
   openssl,
   pillar,
   plot2,
-  tidyr
+  tidyr,
+  DBI,
+  utils
 Suggests:
   AMR,
   cli,
@@ -42,9 +44,14 @@ Suggests:
   shiny,
   sf,
   rstudioapi,
-  tidyselect
+  tidyselect,
+  rJava,
+  RJDBC,
+  RSQLite, 
+  testthat (>= 3.0.0)
 License: GPL-2 | file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
 Config/testthat/edition: 2
+Config/roxygen2/version: 8.1.1
+RoxygenNote: 7.3.3

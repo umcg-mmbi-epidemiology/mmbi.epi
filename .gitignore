@@ -41,10 +41,17 @@ LICENSE.html
 .DS_Store
 Thumbs.db
 
+# Temporary files created by DT
+DT/
+
 # R Environment Variables
 .Renviron
 .Rproj.user
 inst/doc
 
+# Quarto files
 /.quarto/
 **/*.quarto_ipynb
+
+# JDBC files
+*.jar
