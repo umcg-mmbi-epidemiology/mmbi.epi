@@ -18,11 +18,11 @@
 
 #' GLIMS Database Access
 #'
-#' Establishes a connection to the GLIMS database using environment variables for all configuration parameters. This function is designed for use in secure environments such as Posit Workbench, where credentials and driver paths are stored outside the source code.
-#' @param db Database to connect to.
+#' Functions for the GLIMS database. They build on the generic database functions of this package (see [gdb]): [connect_db()] opens the connection, and the options that this package sets when it is loaded make those functions use the settings of GLIMS (see the section *Options* in [gdb]). This is designed for use in secure environments such as Posit Workbench, where credentials and driver paths are stored outside the source code.
+#' @param db Database to connect to, passed on to [connect_db()]: `"Progress"`, `"ProgressJ"` (Progress over JDBC) or `"Oracle"`.
 #' @section Environment Variables:
 #'
-#' When `db` is set to `"Progress"`, the following environment variables must be defined before using this function:
+#' [connect_db()] reads the following environment variables (the option `gdb.env_prefix` is `"MMBI_EPIDS"`):
 #'
 #' - **`MMBI_EPIDS_DRIVER`** - Full path to, or name of, the ODBC driver shared library
 #' - **`MMBI_EPIDS_HOST`** - Hostname or IP address of the database server
@@ -32,6 +32,9 @@
 #' - **`MMBI_EPIDS_PASS`** - Database password
 #'
 #' The environment variables are read at runtime using `Sys.getenv()` and passed to [DBI::dbConnect()]. This approach ensures credentials are never exposed in the source code or logs.
+#'
+#' @section Dates and times:
+#' GLIMS stores dates and times as Julian days that count 1970-01-01 as day 2440589, with the time of day as a clock time in the Netherlands. This package therefore sets the options `gdb.julian_epoch = 2440589` and `gdb.julian_tz = "Europe/Amsterdam"`, which [oracle_julian_to_datetime()], [datetime_to_oracle_julian()], `get_glims_data()` and `retrieve()` use.
 #' @section Picking Columns with `db$`:
 #' Preferably use the `db` object (a [list]) to pick database columns for filtering. It contains all GLIMS column names. For example:
 #'
@@ -47,13 +50,10 @@
 #' ```r
 #' get_glims_data(db$order_number == !!convert_glims_ordernumber(25461123456))
 #' ```
-#' @return
-#' Returns a live `DBIConnection` object that can be used with `DBI`, `dplyr`, or `dbplyr` for querying and manipulating data.
-#' @seealso [DBI::dbConnect()], [odbc::odbc()]
+#' @seealso [gdb] for the generic functions, such as [connect_db()], [gdb_tbl()], [gdb_run()] and [gdb_explore()].
 #' @importFrom odbc dbConnect odbc
 #' @rdname glims
 #' @name glims
-#' @export
 #' @examples
 #' \dontrun{
 #'
@@ -113,101 +113,7 @@
 #'
 #' Sys.time()
 #' Sys.time() |> datetime_to_oracle_julian() |> oracle_julian_to_datetime()
-#' Sys.time() |> datetime_to_oracle_julian() |> oracle_julian_to_datetime(tz = "UTC")
-#'
-#' @param skip_connections_pane If `TRUE`, don't register the connection
-#'   with the Connections pane of Positron or RStudio. Useful when the IDE
-#'   takes long to explore a large database after connecting.
-connect_db <- function(db = "Progress", skip_connections_pane = FALSE, timeout = 10) {
-  if (skip_connections_pane) {
-    op <- options(connectionObserver = NULL)
-    on.exit(options(op), add = TRUE)
-  }
-
-  if (db == "Oracle") {
-    with_cli_status(
-      time = FALSE,
-      msg = paste("Connecting to", db, "database"),
-      expr = {
-        conn <- dbConnect(
-          odbc::odbc(),
-          Driver   = Sys.getenv("MMBI_EPIDS_DRIVER"),
-          Host     = Sys.getenv("MMBI_EPIDS_HOST"),
-          Port     = Sys.getenv("MMBI_EPIDS_PORT"),
-          SVC      = Sys.getenv("MMBI_EPIDS_DB"),
-          UID      = Sys.getenv("MMBI_EPIDS_USER"),
-          PWD      = Sys.getenv("MMBI_EPIDS_PASS")
-        )
-      }
-    )
-  } else if (db == "Progress") {
-    with_cli_status(
-      time = FALSE,
-      msg = paste("Connecting to", db, "database"),
-      expr = {
-        conn <- DBI::dbConnect(
-          odbc::odbc(),
-          Driver                = Sys.getenv("MMBI_EPIDS_DRIVER"),
-          HostName              = Sys.getenv("MMBI_EPIDS_HOST"),
-          PortNumber            = Sys.getenv("MMBI_EPIDS_PORT"),
-          DatabaseName          = Sys.getenv("MMBI_EPIDS_DB"),
-          LogonID               = Sys.getenv("MMBI_EPIDS_USER"),
-          Password              = Sys.getenv("MMBI_EPIDS_PASS"),
-          DefaultIsolationLevel = "READ UNCOMMITTED", # leesacties blokkeren geen records
-          timeout               = timeout
-        )
-        DBI::dbExecute(conn, "SET SCHEMA 'PUB'")
-        conn <- dbplyr::with_dialect(conn, dialect_openedge())
-      }
-    )
-  } else if (db == "ProgressJ") {
-    rlang::check_installed(c("rJava", "RJDBC"))
-    with_cli_status(
-      time = FALSE,
-      msg = paste("Connecting to", db, "database"),
-      expr = {
-        if (!"libjvm" %in% names(getLoadedDLLs())) {
-          dyn.load(file.path(Sys.getenv("JAVA_HOME"), "lib/server/libjvm.so"))
-        }
-        drv <- RJDBC::JDBC(
-          driverClass = "com.ddtek.jdbc.openedge.OpenEdgeDriver",
-          classPath   = Sys.getenv("PROGRESS_JAR")
-        )
-        conn <- DBI::dbConnect(
-          drv,
-          sprintf(
-            "jdbc:datadirect:openedge://%s:%s;databaseName=%s",
-            Sys.getenv("MMBI_EPIDS_HOST"),
-            Sys.getenv("MMBI_EPIDS_PORT"),
-            Sys.getenv("MMBI_EPIDS_DB")
-          ),
-          Sys.getenv("MMBI_EPIDS_USER"),
-          Sys.getenv("MMBI_EPIDS_PASS")
-        )
-        # leesacties blokkeren geen records van gebruikers in de applicatie
-        # 1 = java.sql.Connection.TRANSACTION_READ_UNCOMMITTED
-        rJava::.jcall(conn@jc, "V", "setTransactionIsolation", 1L)
-        # RJDBC::dbSendUpdate(conn, "SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED")
-        conn <- dbplyr::with_dialect(conn, dialect_openedge())
-      }
-    )
-  } else {
-    stop("Database currently not supported: ", db)
-  }
-  conn
-}
-
-#' @rdname glims
-#' @importFrom odbc dbDisconnect dbGetInfo
-#' @export
-disconnect_db <- function(con) {
-  con_name <- tryCatch(dbGetInfo(con)$dbms.name, error = function(e) NULL)
-  with_cli_status(
-    time = FALSE,
-    msg = sprintf("Disconnecting from%s database", if (!is.null(con_name)) paste0(" ", con_name) else ""),
-    expr = DBI::dbDisconnect(con)
-  )
-}
+NULL
 
 #' @param con Connection object.
 #' @rdname glims
@@ -395,53 +301,6 @@ get_glims_data <- function(...,
 #' @rdname glims
 #' @export
 db <- readRDS(system.file("db.rds", package = "mmbi.epi"))
-
-#' @rdname glims
-#' @param x Numeric vector or data.frame, to convert Oracle Julian days to common dates. In case of data frames, only columns with numeric values that have Julian days between 1900-01-01 and 2100-01-01 will be converted.
-#' @param tz Target time zone.
-#' @export
-oracle_julian_to_datetime <- function(x, tz = "Europe/Amsterdam") {
-  if (is.list(x)) {
-    # list and thus also data.frames
-    for (i in seq_along(x)) {
-      col <- x[[i]]
-      if (is.numeric(col)) {
-        # Limit check to first non-NA values
-        values <- col[!is.na(col)]
-        if (length(values) > 0) {
-          sample_vals <- utils::head(values, 1e5)
-          # detect likely Julian values, these cover dates between 1900-01-01 and 2100-01-01
-          if (min(sample_vals) >= 2415021 && max(sample_vals) <= 2488070) {
-            x[[i]] <- oracle_julian_to_datetime(col, tz = tz)
-          }
-        }
-      }
-    }
-    return(x)
-  }
-
-  # actual function
-  x <- as.numeric(x)
-  if (all(x == floor(x), na.rm = TRUE)) {
-    out <- as.Date(x - 2440588, origin = "1970-01-01")
-  } else {
-    out <- as.POSIXct((x - 2440588) * 60 * 60 * 24, origin = "1970-01-01", tz = tz)
-  }
-  out
-}
-
-#' @rdname glims
-#' @export
-datetime_to_oracle_julian <- function(x) {
-  if (inherits(x, "Date")) {
-    x_num <- as.numeric(x)
-  } else if (inherits(x, "POSIXct")) {
-    x_num <- as.numeric(x) / 60 / 60 / 24
-  } else {
-    stop("Only supports Date and POSIXct")
-  }
-  x_num + 2440588
-}
 
 #' @param qry_type Type of query, see `Query Types` below.
 #' @param additional_columns Character vector of additional column names to return.

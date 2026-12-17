@@ -72,6 +72,32 @@ globalVariables(c("ab_col",
   requireNamespace("sf", quietly = TRUE)
 
   register_umcg_plot_style()
+
+  # settings of the GLIMS database for the generic database functions (see
+  # ?gdb, section 'Options'); options that are already set are kept
+  set_glims_options()
+}
+
+# The options of the generic database functions for the GLIMS database.
+glims_options <- function() {
+  list(
+    gdb.db           = "progress",
+    gdb.env_prefix   = "MMBI_EPIDS",
+    gdb.schema       = "PUB",
+    gdb.encoding     = "windows-1252",
+    # GLIMS counts 1970-01-01 as Julian day 2440589 (Oracle: 2440588), and
+    # stores clock times of the Netherlands
+    gdb.julian_epoch = 2440589,
+    gdb.julian_tz    = "Europe/Amsterdam"
+  )
+}
+
+# Set the options of glims_options() that are not set yet.
+set_glims_options <- function() {
+  opts <- glims_options()
+  unset <- !names(opts) %in% names(options())
+  if (any(unset)) options(opts[unset])
+  invisible(opts[unset])
 }
 
 .onUnload <- function(...) {
