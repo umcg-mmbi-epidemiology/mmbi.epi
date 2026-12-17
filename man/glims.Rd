@@ -3,14 +3,10 @@
 \docType{data}
 \name{glims}
 \alias{glims}
-\alias{connect_db}
-\alias{disconnect_db}
 \alias{run_query}
 \alias{glims_all_tbls}
 \alias{get_glims_data}
 \alias{db}
-\alias{oracle_julian_to_datetime}
-\alias{datetime_to_oracle_julian}
 \alias{build_query}
 \alias{preview}
 \alias{retrieve}
@@ -22,10 +18,6 @@
 An object of class \code{list} of length 985.
 }
 \usage{
-connect_db(db = "Progress", skip_connections_pane = FALSE, timeout = 10)
-
-disconnect_db(con)
-
 run_query(sql, con)
 
 glims_all_tbls(con)
@@ -46,10 +38,6 @@ get_glims_data(
 )
 
 db
-
-oracle_julian_to_datetime(x, tz = "Europe/Amsterdam")
-
-datetime_to_oracle_julian(x)
 
 build_query(
   con,
@@ -77,12 +65,6 @@ convert_glims_ordernumber(glims_order_number)
 person_id_from_ordernumber(glims_order_number, convert = TRUE, db = "Progress")
 }
 \arguments{
-\item{db}{Database to connect to.}
-
-\item{skip_connections_pane}{If \code{TRUE}, don't register the connection
-with the Connections pane of Positron or RStudio. Useful when the IDE
-takes long to explore a large database after connecting.}
-
 \item{con}{Connection object.}
 
 \item{date_range}{Date range, can be length 1 or 2 (or more to use the min/max) to filter the \code{ORD_RECEIPTTIME} column. Supports date/time, date, and years. Use \code{NULL} to set no date filter.}
@@ -99,15 +81,13 @@ takes long to explore a large database after connecting.}
 
 \item{qry_type}{Type of query, see \verb{Query Types} below.}
 
+\item{db}{Database to connect to, passed on to \code{\link[=connect_db]{connect_db()}}: \code{"Progress"}, \code{"ProgressJ"} (Progress over JDBC) or \code{"Oracle"}.}
+
 \item{only_include_labs}{Laboratories to include, defaults to only \code{"Medische Microbiologie"}. This sets a \code{WHERE} on \code{DEPARTMENT.DEPTNAME}.}
 
 \item{ab_type}{Type of AMR results to return. Defaults to \code{"reported_sir"} to reflect the final lab result. Can also be \code{"raw_sir"}, \code{"raw_mic"}, \code{"raw_disk"}, or \code{"raw_etest"}.}
 
 \item{review_qry}{Logical to indicate whether  the query must be reviewed before running.}
-
-\item{x}{Numeric vector or data.frame, to convert Oracle Julian days to common dates. In case of data frames, only columns with numeric values that have Julian days between 1900-01-01 and 2100-01-01 will be converted.}
-
-\item{tz}{Target time zone.}
 
 \item{n}{Number of rows to collect.}
 
@@ -117,16 +97,13 @@ takes long to explore a large database after connecting.}
 
 \item{convert}{A logical to use \code{convert_glims_ordernumber()} before using \code{person_id_from_ordernumber()}}
 }
-\value{
-Returns a live \code{DBIConnection} object that can be used with \code{DBI}, \code{dplyr}, or \code{dbplyr} for querying and manipulating data.
-}
 \description{
-Establishes a connection to the GLIMS database using environment variables for all configuration parameters. This function is designed for use in secure environments such as Posit Workbench, where credentials and driver paths are stored outside the source code.
+Functions for the GLIMS database. They build on the generic database functions of this package (see \link{gdb}): \code{\link[=connect_db]{connect_db()}} opens the connection, and the options that this package sets when it is loaded make those functions use the settings of GLIMS (see the section \emph{Options} in \link{gdb}). This is designed for use in secure environments such as Posit Workbench, where credentials and driver paths are stored outside the source code.
 }
 \section{Environment Variables}{
 
 
-When \code{db} is set to \code{"Progress"}, the following environment variables must be defined before using this function:
+\code{\link[=connect_db]{connect_db()}} reads the following environment variables (the option \code{gdb.env_prefix} is \code{"MMBI_EPIDS"}):
 \itemize{
 \item \strong{\code{MMBI_EPIDS_DRIVER}} - Full path to, or name of, the ODBC driver shared library
 \item \strong{\code{MMBI_EPIDS_HOST}} - Hostname or IP address of the database server
@@ -137,6 +114,11 @@ When \code{db} is set to \code{"Progress"}, the following environment variables 
 }
 
 The environment variables are read at runtime using \code{Sys.getenv()} and passed to \code{\link[DBI:dbConnect]{DBI::dbConnect()}}. This approach ensures credentials are never exposed in the source code or logs.
+}
+
+\section{Dates and times}{
+
+GLIMS stores dates and times as Julian days that count 1970-01-01 as day 2440589, with the time of day as a clock time in the Netherlands. This package therefore sets the options \code{gdb.julian_epoch = 2440589} and \code{gdb.julian_tz = "Europe/Amsterdam"}, which \code{\link[=oracle_julian_to_datetime]{oracle_julian_to_datetime()}}, \code{\link[=datetime_to_oracle_julian]{datetime_to_oracle_julian()}}, \code{get_glims_data()} and \code{retrieve()} use.
 }
 
 \section{Picking Columns with \verb{db$}}{
@@ -235,10 +217,8 @@ Sys.Date() |> datetime_to_oracle_julian() |> oracle_julian_to_datetime()
 
 Sys.time()
 Sys.time() |> datetime_to_oracle_julian() |> oracle_julian_to_datetime()
-Sys.time() |> datetime_to_oracle_julian() |> oracle_julian_to_datetime(tz = "UTC")
-
 }
 \seealso{
-\code{\link[DBI:dbConnect]{DBI::dbConnect()}}, \code{\link[odbc:dbConnect-OdbcDriver-method]{odbc::odbc()}}
+\link{gdb} for the generic functions, such as \code{\link[=connect_db]{connect_db()}}, \code{\link[=gdb_tbl]{gdb_tbl()}}, \code{\link[=gdb_run]{gdb_run()}} and \code{\link[=gdb_explore]{gdb_explore()}}.
 }
 \keyword{datasets}
