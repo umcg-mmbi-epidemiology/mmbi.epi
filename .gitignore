@@ -45,3 +45,6 @@ Thumbs.db
 .Renviron
 .Rproj.user
 inst/doc
+
+/.quarto/
+**/*.quarto_ipynb
